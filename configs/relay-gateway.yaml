@@ -1,0 +1,105 @@
+# Relay-mode gateway configuration used by compose.relay.yaml.
+#
+# server.mode has no environment-variable override in internal/config/config.go,
+# so relay mode is selected by mounting this file and running:
+#   gateway -config /app/configs/relay-gateway.yaml
+#
+# Endpoints, domain, pairing token, fingerprint and optional tunnel secret can
+# still be overridden with GATEWAY_RELAY_* environment variables (see
+# .env.example). Values below mirror config.Default() except for the relay
+# mode fields. Secrets are left empty; supply them via environment or secrets.
+#
+# See configs/relay.example.yaml and docs/public-access.md for the standalone
+# relay invocation and the end-to-end tunnel setup.
+
+server:
+  mode: relay
+  admin_host: 127.0.0.1       # compose sets GATEWAY_ADMIN_HOST=0.0.0.0 internally
+  admin_port: 8787
+  public_tls_host: 127.0.0.1
+  public_tls_port: 8443
+  mcp_port: 8788
+  public_admin: false
+  public_mcp: false
+  tls_cert_file: ""           # or set GATEWAY_TLS_CERT
+  tls_key_file: ""            # or set GATEWAY_TLS_KEY
+  allowed_origins: []
+  read_timeout_seconds: 15
+  write_timeout_seconds: 60
+
+security:
+  default_policy: deny
+  require_mfa: false
+  session_timeout_minutes: 15
+  external_processing: false
+  outgoing_messages: false
+  require_approval_default: true
+  max_login_attempts: 5
+  max_body_bytes: 4194304
+
+synchronization:
+  mode: manual_refresh
+  initial_chat_limit: 20
+  initial_message_limit: 20
+  max_messages_per_request: 50
+  historical_backfill: false
+  automatic_media_download: false
+  automatic_read_receipts: false
+  automatic_contact_sync: false
+
+scheduler:
+  history_concurrency: 1
+  refresh_interval_seconds: 60
+  persist_cooldowns: true
+  download_concurrency: 1
+  requests_per_minute: 120
+  account_ops_per_minute: 60
+  max_queue_size: 256
+  request_timeout_seconds: 30
+
+storage:
+  data_dir: /data
+  encrypted: true
+  cache_limit_mb: 1024
+  attachment_limit_mb: 512
+  export_retention_hours: 24
+  retention_days: 30
+  max_export_mb: 256
+
+public:
+  enabled: true
+  listen_addr: 127.0.0.1:8789
+  url: ""                    # set GATEWAY_PUBLIC_URL to your https origin
+  host: ""                   # set GATEWAY_PUBLIC_HOST to your domain
+  tls_cert_file: ""          # set GATEWAY_PUBLIC_TLS_CERT
+  tls_key_file: ""           # set GATEWAY_PUBLIC_TLS_KEY
+
+oauth:
+  enabled: true
+  allow_dynamic_registration: true
+
+relay:
+  enabled: true
+  endpoint: ""                # e.g. relay:4443 (set GATEWAY_RELAY_ENDPOINT)
+  domain: ""
+  tunnel_secret: ""           # secret; use GATEWAY_RELAY_TUNNEL_SECRET
+  pairing_token: ""           # secret; use GATEWAY_RELAY_PAIRING_TOKEN
+  cert_fingerprint: ""        # optional SHA-256 pin; use GATEWAY_RELAY_FINGERPRINT
+  listen_addr: ""
+  public_addr: ""
+  data_dir: ""
+
+mcp:
+  enabled: true
+  transport: stdio
+  remote_access: false
+  stdio_token: ""             # secret; use GATEWAY_MCP_STDIO_TOKEN
+
+integrations:
+  telegram:
+    enabled: true
+    tdlib_enabled: false
+    tdlib_dir: ""
+  viber:
+    enabled: true
+    import_only: false

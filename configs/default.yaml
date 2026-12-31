@@ -1,0 +1,141 @@
+# OmniGate — safe local defaults.
+# Values mirror config.Default() in internal/config/config.go.
+# Environment variables (see .env.example) override values from this file.
+#
+# Loading note: config.Load() silently keeps defaults when the config path is
+# missing; typos in explicit paths do not fail startup. Use
+# `gateway -check-config` / `gateway-cli check-config` to verify.
+
+server:
+  mode: local                # local | private_network | relay (validated; does not change listeners)
+  admin_host: 127.0.0.1      # loopback only; use SSH/VPN for remote admin
+  admin_port: 8787
+  public_tls_host: 127.0.0.1
+  public_tls_port: 8443      # parsed, not listened on in this build
+  mcp_port: 8788
+  public_admin: false        # never expose admin publicly by default
+  public_mcp: false
+  tls_cert_file: ""          # enables TLS on the admin HTTP listener only
+  tls_key_file: ""
+  allowed_origins: []        # required if public_admin is true
+  read_timeout_seconds: 15
+  write_timeout_seconds: 60
+
+security:
+  default_policy: deny       # default deny for every unknown/missing permission
+  require_mfa: false         # requires TOTP to be configured before enabling
+  session_timeout_minutes: 15
+  external_processing: false # must remain false in this build
+  outgoing_messages: false   # false turns allowed outgoing ops into require_approval
+  require_approval_default: true
+  max_login_attempts: 5
+  max_body_bytes: 4194304    # 4 MiB
+
+synchronization:
+  mode: manual_refresh       # cache_only | cache_first | manual_refresh | live | offline
+  initial_chat_limit: 20
+  initial_message_limit: 20
+  max_messages_per_request: 50
+  historical_backfill: false
+  automatic_media_download: false
+  automatic_read_receipts: false
+  automatic_contact_sync: false
+
+scheduler:
+  history_concurrency: 1
+  refresh_interval_seconds: 60
+  persist_cooldowns: true
+  download_concurrency: 1
+  requests_per_minute: 120
+  account_ops_per_minute: 60
+  max_queue_size: 256
+  request_timeout_seconds: 30
+
+storage:
+  data_dir: /data            # override with GATEWAY_DATA_DIR for local runs
+  encrypted: true            # AES-256-GCM for sensitive fields; key in data_dir/keys/master.key
+  cache_limit_mb: 1024
+  attachment_limit_mb: 512
+  export_retention_hours: 24
+  retention_days: 30
+  max_export_mb: 256
+
+relay:
+  enabled: false             # disabled by default; no VPS required
+  # When public.enabled and relay.enabled are true, cmd/gateway starts an
+  # outbound tunnel to the lightweight VPS relay (see docs/public-access.md).
+  # Leave secret fields empty in files; supply via environment
+  # (GATEWAY_RELAY_*) or Docker secrets.
+  endpoint: ""               # e.g. relay.example.com:4443
+  domain: ""                 # optional public domain
+  tunnel_secret: ""          # secret; use GATEWAY_RELAY_TUNNEL_SECRET
+  pairing_token: ""          # secret; use GATEWAY_RELAY_PAIRING_TOKEN
+  cert_fingerprint: ""       # optional SHA-256 pin; use GATEWAY_RELAY_FINGERPRINT
+  listen_addr: ""            # optional relay listen address
+  public_addr: ""            # optional relay public address
+  data_dir: ""               # optional relay data directory
+
+public:
+  enabled: false             # internet-facing listener for OAuth + MCP only
+  listen_addr: 127.0.0.1:8789
+  url: ""                    # e.g. https://gateway.example.com (origin only)
+  host: ""                   # accepted Host header (e.g. gateway.example.com)
+  tls_cert_file: ""          # end-to-end TLS terminates here, not on the VPS
+  tls_key_file: ""           # supply via GATEWAY_PUBLIC_TLS_CERT/KEY
+  # IPs/CIDRs trusted to supply X-Real-IP/X-Forwarded-For (rate limits/audit).
+  # Default is loopback only; add your reverse proxy addresses explicitly.
+  trusted_proxies:
+    - 127.0.0.0/8
+    - ::1/128
+
+oauth:
+  enabled: false             # requires public.enabled and public.url
+  allow_dynamic_registration: true
+  access_token_minutes: 60
+  refresh_token_days: 30
+  code_minutes: 5
+
+fortenlog:
+  enabled: false             # read-only FortenLog lookup for the AI assistant; GET-only
+  base_url: ""               # https://<fortenlog-host>/v1
+  token: ""                  # read-only flpat_... token; prefer GATEWAY_FORTENLOG_TOKEN
+  project_id: ""             # optional default project id
+  timeout_seconds: 12
+  ui_url: ""                 # https:// UI origin, used for relative link templates
+  project_url_template: ""   # e.g. https://host/ui/projects/{project_id}
+  issue_url_template: ""     # placeholders: {project_id}, {issue_id}, {event_id}
+  event_url_template: ""
+
+modules:
+  browser:
+    enabled: false           # optional CDP MCP module (/browser/mcp)
+  drive:
+    enabled: false           # optional local drive MCP module (/drive/mcp)
+  ai:
+    enabled: false           # optional AI assistant for Telegram Secretary (providers, approval, memories)
+
+mcp:
+  enabled: true              # HTTP MCP on mcp_port; stdio via `gateway -mcp-stdio`
+  transport: stdio           # parsed, not used to switch runtime transport
+  remote_access: false       # keep MCP bound to loopback unless enabled deliberately
+  stdio_token: ""            # client bearer token; prefer -mcp-token or GATEWAY_MCP_STDIO_TOKEN
+
+integrations:
+  telegram:
+    enabled: true
+    tdlib_enabled: false     # TDLib is optional; requires `-tags tdlib` and libtdjson
+    tdlib_dir: ""
+    # Bot API Secretary Mode (Telegram Business). The bot token is provided via
+    # GATEWAY_TELEGRAM_BOT_TOKEN / .env or the admin wizard, never here.
+    secretary:
+      enabled: true
+      allowed_user_ids: [100000001]
+      allowed_usernames: []
+      poll_timeout_seconds: 30
+      log_retention_days: 30
+      cache_limit_mb: 100
+  viber:
+    enabled: true
+    import_only: false       # parsed; no import-only runtime mode is implemented
+  vk:
+    enabled: true            # community bot via official VK API + Bots Long Poll

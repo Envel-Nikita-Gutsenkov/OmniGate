@@ -1,0 +1,9 @@
+# Minimal image for the external MCP bridge (VPS side).
+# The binary is cross-compiled ahead of time (CGO_ENABLED=0, linux/arm64 for
+# the VPS) and copied into an empty scratch rootfs. There is no shell, no
+# package manager and no writable filesystem.
+FROM scratch
+COPY mcpbridge /mcpbridge
+USER 10001:10001
+EXPOSE 9443
+ENTRYPOINT ["/mcpbridge"]

@@ -1,0 +1,50 @@
+/* Responsive adjustments, collected in one place. */
+@media (max-width: 1000px) {
+  .help-table th { width: 140px; }
+  .ai-settings-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 960px) {
+  .dashboard-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 760px) {
+  .split { grid-template-columns: 1fr; }
+  .ai-checks { grid-template-columns: 1fr; }
+  .ai-overview-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats-filters .field { flex: 1 1 140px; }
+  .ai-chain-actions { flex-wrap: wrap; }
+  .ai-provider-card .ai-model-row { flex-wrap: wrap; }
+  .ai-provider-card .ai-model-row > input { flex: 1 1 100%; }
+  .ai-save-bar .muted { margin-left: 0; }
+  .ai-proj-grid, .ai-period-grid { grid-template-columns: 1fr; }
+  .ai-proj-card { padding: 12px; }
+  .ai-kn-head { flex-direction: column; }
+  .ai-know-row { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .ai-know-row b { text-align: left; }
+}
+
+@media (max-width: 700px) {
+  .access-client-fields { grid-template-columns: 1fr; }
+  .ai-compose-row { grid-template-columns: 1fr; align-items: stretch; }
+  .ai-compose-row > button { width: 100%; margin-bottom: 0; }
+}
+
+@media (max-width: 640px) {
+  .page-head { flex-direction: column; }
+  .op-row { grid-template-columns: 110px 1fr 30px; }
+  .ai-status-details-body { right: auto; left: 0; }
+}
+
+@media (max-width: 520px) {
+  .ai-diag-grid { grid-template-columns: 1fr; gap: 1px 0; }
+  .ai-diag-grid .k { margin-top: 4px; }
+  .ai-diag-grid .k:first-child { margin-top: 0; }
+  .ai-period-card .ai-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 700px) {
+  .ai-test-sess { align-items: flex-start; flex-direction: column; }
+  .ai-test-workbench { padding: 10px; }
+  .ai-know-grid { grid-template-columns: 1fr; }
+}

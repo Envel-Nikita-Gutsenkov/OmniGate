@@ -1,0 +1,428 @@
+# Policy examples for the OmniGate policy engine.
+#
+# REFERENCE ONLY: this file is not loaded automatically by the gateway.
+# In normal operation policies are stored as JSON in SQLite (policies.config_json
+# and clients.policy_json) and edited through the web administration interface
+# or the API. Only sensitive columns/values are encrypted at rest (see
+# docs/configuration.md); the database file itself is not fully encrypted.
+# The schema matches internal/policies/policies.go (Policy struct, yaml tags).
+#
+# Decisions: allow | deny | require_approval | allow_redacted | cache_only
+# Evaluation rules (see docs/policies.md):
+#   - Missing permission => deny. Unknown operation => deny. Disabled policy => deny.
+#   - Every global restriction is enforced: accounts allowlist, denied_chats,
+#     allowed_chats, time_window, network_origins and configured limits.
+#   - A per-chat entry in chat_permissions[chat][permission] replaces the base
+#     permission decision for that chat only; it does not bypass global guards.
+#   - Redaction flags can turn an allowed read into allow_redacted.
+#   - cache_mode: cache_only turns read operations into cache_only (no upstream fetch).
+#   - send/reply/schedule/attachments.send become require_approval when the
+#     recipient chat is not in approved_recipients (if that list is non-empty).
+
+# ---------------------------------------------------------------------------
+# Example 1: Read-only chat assistant
+# Can list/read/search allowed chats, cannot send, cannot export media.
+# ---------------------------------------------------------------------------
+version: 1
+enabled: true
+profile: READ_ONLY
+accounts:
+  - telegram-personal
+allowed_chats:
+  - chat-work
+  - chat-project
+denied_chats: []
+permissions:
+  account.info: allow
+  chats.list: allow
+  chats.read_metadata: allow
+  chats.read_history: allow
+  chats.search: allow
+  chats.read_unread_count: allow
+  messages.read: allow
+  messages.search: allow
+  contacts.list: allow
+  contacts.read: allow
+  attachments.list: allow
+  attachments.download: deny
+  messages.send: deny
+  messages.reply: deny
+  messages.delete_own: deny
+  messages.forward: deny
+  exports.create: deny
+  processing.external: deny
+cache_mode: cache_only
+external_processing: false
+automatic_downloads: false
+automatic_read_receipts: false
+limits:
+  messages_per_request: 20
+  history_days: 7
+  requests_per_minute: 30
+  maximum_attachment_mb: 5
+  maximum_export_mb: 0
+redaction:
+  phone_numbers: true
+  email_addresses: true
+  authentication_codes: true
+  payment_information: true
+
+---
+# ---------------------------------------------------------------------------
+# Example 2: Per-chat read-only access (matches core.SetChatAccess read_only preset)
+# A full per-chat permission map for one chat. The listed chat is also added
+# to allowed_chats by the API when using POST /api/clients/{id}/chat-access.
+# Reads (including attachments.download) are allowed; sending/editing/deleting/
+# forwarding/reacting/pinning/scheduling/uploading/marking read/managing are denied.
+# ---------------------------------------------------------------------------
+version: 1
+enabled: true
+profile: CUSTOM
+accounts:
+  - telegram-personal
+allowed_chats:
+  - chat-work
+chat_permissions:
+  chat-work:
+    chats.list: allow
+    chats.read_metadata: allow
+    chats.read_history: allow
+    chats.search: allow
+    chats.read_members: allow
+    chats.read_unread_count: allow
+    messages.read: allow
+    messages.search: allow
+    attachments.list: allow
+    attachments.download: allow
+    messages.send: deny
+    messages.reply: deny
+    messages.edit_own: deny
+    messages.delete_own: deny
+    messages.delete_others: deny
+    messages.forward: deny
+    messages.react: deny
+    messages.pin: deny
+    messages.schedule: deny
+    attachments.upload: deny
+    attachments.send: deny
+    chats.mark_read: deny
+    chats.manage: deny
+permissions:
+  account.info: allow
+  chats.list: allow
+  chats.read_metadata: allow
+  chats.read_history: allow
+  chats.search: allow
+  chats.read_unread_count: allow
+  messages.read: allow
+  messages.search: allow
+  messages.send: deny
+  messages.reply: deny
+  messages.edit_own: deny
+  messages.delete_own: deny
+  messages.delete_others: deny
+  messages.forward: deny
+  attachments.list: allow
+  attachments.download: deny
+  attachments.send: deny
+  exports.create: deny
+  processing.external: deny
+cache_mode: cache_only
+external_processing: false
+automatic_downloads: false
+automatic_read_receipts: false
+limits:
+  messages_per_request: 25
+  history_days: 14
+  requests_per_minute: 20
+  maximum_attachment_mb: 5
+  maximum_export_mb: 50
+redaction:
+  phone_numbers: true
+  email_addresses: true
+  authentication_codes: true
+  payment_information: true
+
+---
+# ---------------------------------------------------------------------------
+# Example 3: Custom chat permissions (per-chat overrides)
+# Base permissions apply everywhere; chat_permissions replace the decision for
+# the listed operations in that specific chat only. Global guards
+# (allowed_chats, denied_chats, accounts, limits, time window) still apply.
+# ---------------------------------------------------------------------------
+version: 1
+enabled: true
+profile: CUSTOM
+accounts:
+  - telegram-personal
+allowed_chats:
+  - chat-work
+  - chat-family
+  - chat-archived
+chat_permissions:
+  chat-work:
+    messages.send: require_approval
+    messages.reply: require_approval
+    messages.edit_own: require_approval
+    messages.forward: deny
+  chat-family:
+    messages.read: allow_redacted
+    attachments.download: deny
+  chat-archived:
+    messages.read: cache_only
+    messages.search: allow
+permissions:
+  account.info: allow
+  chats.list: allow
+  chats.read_metadata: allow
+  chats.read_history: allow
+  chats.search: allow
+  messages.read: allow
+  messages.search: allow
+  messages.send: deny
+  messages.reply: deny
+  messages.edit_own: deny
+  messages.delete_own: deny
+  messages.delete_others: deny
+  messages.forward: deny
+  attachments.list: allow
+  attachments.download: deny
+  attachments.send: deny
+  exports.create: require_approval
+  exports.include_media: deny
+  processing.external: deny
+  processing.ai: deny
+cache_mode: cache_only
+external_processing: false
+automatic_downloads: false
+automatic_read_receipts: false
+limits:
+  messages_per_request: 25
+  history_days: 14
+  requests_per_minute: 20
+  maximum_attachment_mb: 5
+  maximum_export_mb: 50
+redaction:
+  phone_numbers: true
+  email_addresses: true
+  authentication_codes: true
+  payment_information: true
+network_origins:
+  - 127.0.0.1
+time_window:
+  start: "08:00"
+  end: "20:00"
+  days: [1, 2, 3, 4, 5]   # note: evaluated in server local time
+
+---
+# ---------------------------------------------------------------------------
+# Example 4: Personal assistant profile (mirrors built-in PERSONAL_ASSISTANT)
+# Reads freely; sending/exporting require human approval; external AI denied.
+# ---------------------------------------------------------------------------
+version: 1
+enabled: true
+profile: PERSONAL_ASSISTANT
+accounts:
+  - telegram-personal
+allowed_chats:
+  - chat-work
+  - chat-project
+permissions:
+  account.info: allow
+  chats.list: allow
+  chats.read_metadata: allow
+  chats.read_history: allow
+  chats.search: allow
+  chats.read_unread_count: allow
+  messages.read: allow
+  messages.search: allow
+  messages.send: require_approval
+  messages.reply: require_approval
+  messages.edit_own: require_approval
+  messages.delete_own: deny
+  messages.delete_others: deny
+  messages.forward: deny
+  messages.react: require_approval
+  messages.schedule: require_approval
+  attachments.list: allow
+  attachments.download: deny
+  attachments.send: require_approval
+  contacts.list: allow
+  contacts.read: allow
+  exports.create: require_approval
+  exports.download: require_approval
+  exports.include_media: deny
+  exports.bulk: deny
+  processing.local: allow
+  processing.external: deny
+  processing.ai: deny
+  processing.summarize: deny
+  processing.index: deny
+cache_mode: cache_only
+external_processing: false
+automatic_downloads: false
+automatic_read_receipts: false
+limits:
+  messages_per_request: 20
+  history_days: 7
+  requests_per_minute: 30
+  maximum_attachment_mb: 5
+redaction:
+  phone_numbers: true
+  email_addresses: true
+  authentication_codes: false
+  payment_information: true
+
+---
+# ---------------------------------------------------------------------------
+# Example 5: LOCKDOWN profile
+# Disabled policy denies everything; use with cache_mode offline to freeze access.
+# ---------------------------------------------------------------------------
+version: 1
+enabled: false
+profile: LOCKDOWN
+permissions: {}
+cache_mode: offline
+external_processing: false
+automatic_downloads: false
+automatic_read_receipts: false
+
+---
+# ---------------------------------------------------------------------------
+# Example 6: Trusted client (automation) with wider limits.
+# Outbound sends still require approval unless explicitly changed.
+# ---------------------------------------------------------------------------
+version: 1
+enabled: true
+profile: TRUSTED_CLIENT
+accounts:
+  - telegram-personal
+permissions:
+  account.info: allow
+  chats.list: allow
+  chats.read_metadata: allow
+  chats.read_history: allow
+  chats.search: allow
+  messages.read: allow
+  messages.search: allow
+  messages.send: require_approval
+  messages.reply: require_approval
+  messages.edit_own: require_approval
+  messages.delete_own: deny
+  messages.delete_others: deny
+  messages.forward: deny
+  attachments.list: allow
+  attachments.download: deny
+  exports.create: require_approval
+  exports.include_media: deny
+  processing.external: deny
+  processing.ai: deny
+cache_mode: cache_first
+external_processing: false
+automatic_downloads: false
+automatic_read_receipts: false
+limits:
+  messages_per_request: 50
+  history_days: 30
+  requests_per_minute: 60
+  maximum_attachment_mb: 20
+  maximum_export_mb: 100
+redaction:
+  phone_numbers: true
+  email_addresses: true
+  authentication_codes: true
+  payment_information: true
+
+---
+# ---------------------------------------------------------------------------
+# Example 7: Deny-by-default preset (enabled but no permissions granted).
+# Any operation not explicitly allowed is denied. This is the safest baseline:
+# start here and add only the permissions a client truly needs.
+# ---------------------------------------------------------------------------
+version: 1
+enabled: true
+profile: CUSTOM
+accounts: []
+allowed_chats: []
+denied_chats: []
+permissions: {}
+cache_mode: cache_only
+external_processing: false
+automatic_downloads: false
+automatic_read_receipts: false
+limits:
+  messages_per_request: 0
+  history_days: 0
+  requests_per_minute: 0
+  maximum_attachment_mb: 0
+  maximum_export_mb: 0
+redaction:
+  phone_numbers: true
+  email_addresses: true
+  authentication_codes: true
+  payment_information: true
+
+---
+# ---------------------------------------------------------------------------
+# Example 8: Read-write client (sending and attachments allowed).
+# Use only for deliberate automation accounts. With the global
+# security.outgoing_messages=false default, allowed outbound operations are
+# still escalated to require_approval; set outgoing_messages: true only after
+# you trust the workflow and review approved_recipients.
+# ---------------------------------------------------------------------------
+version: 1
+enabled: true
+profile: CUSTOM
+accounts:
+  - telegram-personal
+allowed_chats:
+  - chat-work
+approved_recipients:
+  - chat-work
+permissions:
+  account.info: allow
+  chats.list: allow
+  chats.read_metadata: allow
+  chats.read_history: allow
+  chats.search: allow
+  chats.read_unread_count: allow
+  chats.mark_read: allow
+  messages.read: allow
+  messages.search: allow
+  messages.send: allow
+  messages.reply: allow
+  messages.edit_own: allow
+  messages.delete_own: allow
+  messages.delete_others: deny
+  messages.forward: deny
+  messages.react: allow
+  messages.pin: deny
+  messages.schedule: require_approval
+  attachments.list: allow
+  attachments.download: allow
+  attachments.upload: allow
+  attachments.send: allow
+  contacts.list: allow
+  contacts.read: allow
+  exports.create: require_approval
+  exports.download: require_approval
+  exports.include_media: deny
+  exports.bulk: deny
+  processing.local: allow
+  processing.external: deny
+  processing.ai: deny
+cache_mode: cache_first
+external_processing: false
+automatic_downloads: false
+automatic_read_receipts: false
+limits:
+  messages_per_request: 50
+  history_days: 30
+  requests_per_minute: 60
+  maximum_attachment_mb: 20
+  maximum_export_mb: 100
+redaction:
+  phone_numbers: true
+  email_addresses: true
+  authentication_codes: false
+  payment_information: true

@@ -1,0 +1,66 @@
+# Local-only gateway deployment.
+#
+# Setup:
+#   cp .env.example .env
+#   docker compose up -d --build
+#
+# Admin UI/API: http://127.0.0.1:8787 (loopback-only port binding).
+# MCP HTTP:     http://127.0.0.1:8788 (loopback-only port binding).
+#
+# Data lives in the named Docker volume `gateway-data` mounted at /data. The
+# volume is initialized from the image's /data directory (mode 0700, owned by
+# UID/GID 10001), matching the non-root container user. The root filesystem is
+# read-only; only /data and /tmp are writable. To use a host bind mount instead,
+# replace the volume line with `- ./data:/data` and ensure ./data is writable by
+# UID 10001 with mode 0700.
+#
+# `.env` is optional for Compose; the gateway reads its config from the mounted
+# configs/ directory plus the explicit environment overrides below.
+
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: omnigate:local
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    volumes:
+      - gateway-data:/data
+      - ./configs:/app/configs:ro
+    ports:
+      # Bind to loopback only; use SSH forwarding or a VPN for remote access.
+      - "127.0.0.1:8787:8787"
+      - "127.0.0.1:8788:8788"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Container must listen on all interfaces inside the container for the
+      # loopback host binding above to reach it; the host side stays loopback.
+      GATEWAY_DATA_DIR: /data
+      GATEWAY_ADMIN_HOST: 0.0.0.0
+      GATEWAY_ADMIN_PORT: "8787"
+      GATEWAY_MCP_PORT: "8788"
+      GATEWAY_PUBLIC_ADMIN: "false"
+      GATEWAY_PUBLIC_MCP: "false"
+    command: ["-config", "/app/configs/default.yaml"]
+    # Non-root user matching Dockerfile UID/GID 10001.
+    user: "10001:10001"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD-SHELL", "gateway-cli health -url http://127.0.0.1:8787 >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  gateway-data:

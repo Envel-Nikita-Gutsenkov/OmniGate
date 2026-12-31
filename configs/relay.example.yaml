@@ -1,0 +1,86 @@
+# Relay configuration example.
+#
+# The VPS relay is a standalone binary (`cmd/relay`) configured by FLAGS and
+# environment variables, not by this file. This file documents the gateway-side
+# `relay:` section for when server.mode is `relay`, plus the matching relay
+# invocation and environment equivalents. See compose.relay.yaml for a
+# container deployment.
+#
+# When both public.enabled and relay.enabled are true, cmd/gateway starts the
+# outbound relay client (TLS 1.3, certificate fingerprint pinning, PAIR/OK
+# handshake) and bridges the public listener through the relay. See
+# docs/public-access.md for the full end-to-end setup.
+#
+# The relay is an opaque TCP/TLS passthrough and stores no messages,
+# credentials, databases, keys, or application data. It necessarily sees
+# network metadata (connection times, IP addresses, traffic volumes).
+
+server:
+  mode: relay
+  # Application TLS terminates at the home gateway; the relay forwards raw TCP.
+  tls_cert_file: /data/tls/gateway.crt
+  tls_key_file: /data/tls/gateway.key
+
+public:
+  enabled: true
+  listen_addr: 127.0.0.1:8789
+  url: https://gateway.example.com
+  host: gateway.example.com
+  tls_cert_file: /data/tls/gateway.crt
+  tls_key_file: /data/tls/gateway.key
+
+oauth:
+  enabled: true
+  allow_dynamic_registration: true
+
+relay:
+  enabled: true
+  endpoint: relay.example.com:4443   # VPS tunnel listener (TLS)
+  domain: messaging.example.com      # optional public domain
+  # Pairing token: shared secret (min 8 chars) required by the relay tunnel.
+  # Prefer GATEWAY_RELAY_PAIRING_TOKEN / Docker secrets over committing it here.
+  pairing_token: ""
+  tunnel_secret: ""                  # optional shared secret field; not used by relay server
+  # SHA-256 fingerprint pin for the relay certificate or gateway client
+  # certificate depending on side. Prefer GATEWAY_RELAY_FINGERPRINT.
+  cert_fingerprint: ""
+  listen_addr: ""
+  public_addr: ""
+  data_dir: ""
+
+# Environment equivalents (internal/config/config.go applyEnv):
+#   GATEWAY_RELAY_ENABLED=true
+#   GATEWAY_RELAY_ENDPOINT=relay.example.com:4443
+#   GATEWAY_RELAY_DOMAIN=messaging.example.com
+#   GATEWAY_RELAY_PAIRING_TOKEN=...      (also default for relay -pairing-token)
+#   GATEWAY_RELAY_FINGERPRINT=<sha256>   (also default for relay -client-fingerprint)
+#   GATEWAY_RELAY_TUNNEL_SECRET=...
+#   GATEWAY_TLS_CERT=/data/tls/gateway.crt
+#   GATEWAY_TLS_KEY=/data/tls/gateway.key
+
+# ---------------------------------------------------------------------------
+# VPS RELAY SIDE — run the `relay` binary with explicit flags.
+#
+# Tunnel TLS is TLS 1.3 minimum. The gateway pairs by sending a line
+# `PAIR <token>` on the tunnel TLS connection; the relay verifies the token
+# hash in constant time and replies `OK`. If -client-fingerprint is set, the
+# relay requires a client certificate whose SHA-256 fingerprint matches.
+# The relay prints `cert_fingerprint` in its startup JSON log; pin that value
+# on the gateway side to prevent relay impersonation.
+#
+# Example invocation (one command):
+#   relay -public-listen :443 -tunnel-listen :4443 \
+#     -cert /data/relay.crt -key /data/relay.key \
+#     -pairing-token "$GATEWAY_RELAY_PAIRING_TOKEN" \
+#     -client-fingerprint "<gateway-client-sha256>" \
+#     -max-pending 32
+#
+# Flags (cmd/relay/main.go):
+#   -public-listen       public raw TCP passthrough (default :443)
+#   -tunnel-listen       TLS listener for the gateway tunnel (default :4443)
+#   -cert / -key         relay TLS cert/key, self-signed generated if missing
+#                        (default relay-data/relay.crt, relay-data/relay.key)
+#   -pairing-token       shared secret, min 8 chars; default env GATEWAY_RELAY_PAIRING_TOKEN
+#   -client-fingerprint  optional SHA-256 client cert pin; default env GATEWAY_RELAY_FINGERPRINT
+#   -max-pending         max queued tunnel connections (default 32)
+# ---------------------------------------------------------------------------

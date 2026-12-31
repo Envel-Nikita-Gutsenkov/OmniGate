@@ -1,0 +1,127 @@
+/* Form controls and form layout. */
+label {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+input, select, textarea {
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--accent); }
+textarea {
+  min-height: 70px;
+  resize: vertical;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.field { min-width: 140px; flex: 1; }
+.field > .muted { margin-top: 4px; font-size: 11px; }
+
+.check-inline {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+.check-inline input { width: auto; accent-color: var(--accent); }
+
+.checkbox-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 4px;
+  max-height: 220px;
+  overflow: auto;
+  padding: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.checkbox-list label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+}
+.checkbox-list input { width: auto; }
+
+.form-row { align-items: flex-end; }
+.form-row > button { flex: 0 0 auto; margin-bottom: 1px; }
+.form-row > label, .form-row > label.check-inline { margin-bottom: 8px; }
+.form-actions { margin-top: 10px; }
+
+.field label.check-inline,
+.field > label.check-inline { margin-bottom: 0; }
+
+.file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+}
+.compose { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.compose textarea { min-height: 44px; font-family: inherit; font-size: 13px; resize: vertical; }
+.compose .row { align-items: center; justify-content: space-between; }
+.compose label.file-chip { margin: 0; color: var(--text); cursor: pointer; }
+.compose input[type="file"] { width: auto; max-width: 210px; padding: 3px; font-size: 11px; }
+.att-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.att-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.att-thumb { max-width: 220px; max-height: 160px; border-radius: var(--radius-sm); border: 1px solid var(--border); display: block; }
+
+/* Centered authentication card (login and first-run setup). */
+.auth-screen {
+  min-height: calc(100vh - 2 * var(--space-4));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4) 0;
+}
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  margin: 0;
+  padding: 28px;
+}
+.auth-head { margin-bottom: 20px; }
+.auth-logo {
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  margin-bottom: 12px;
+}
+.auth-mark {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+.auth-head h1 { margin-bottom: 6px; font-size: 22px; }
+.auth-head p { margin: 0; font-size: 13px; }
+.auth-form { display: flex; flex-direction: column; gap: 14px; }
+.auth-form .field { flex: none; min-width: 0; }
+.auth-form input { padding: 9px 11px; font-size: 14px; }
+.auth-submit { width: 100%; padding: 9px 12px; font-size: 14px; }

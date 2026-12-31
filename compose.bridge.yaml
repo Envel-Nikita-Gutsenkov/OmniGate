@@ -1,0 +1,60 @@
+# External MCP bridge for the VPS (mcp.example.com).
+#
+# HTTPS terminates in nginx on the VPS; nginx proxies to this container on
+# 127.0.0.1:9443. The bridge forwards a fixed upstream over the existing
+# WireGuard link to the home OmniGate:
+#   public listener  http://10.20.0.6:8789
+#   stats receiver   http://10.20.0.6:8793/stats
+#
+# Secrets: put MCPBRIDGE_STATS_TOKEN in ./bridge.env (mode 0600, not committed).
+# Build the binary first (CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ...).
+#
+# Start: docker compose -f compose.yaml up -d --build
+
+name: omnigate-ext-mcp
+
+services:
+  mcpbridge:
+    build:
+      context: .
+      dockerfile: Dockerfile.bridge
+    image: omnigate-mcpbridge:local
+    container_name: omnigate-mcpbridge
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=4m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    memswap_limit: 64m
+    cpus: 0.25
+    pids_limit: 64
+    user: "10001:10001"
+    ports:
+      - "127.0.0.1:9443:9443"
+    env_file:
+      - path: bridge.env
+        required: true
+    environment:
+      MCPBRIDGE_LISTEN_ADDR: "0.0.0.0:9443"
+      MCPBRIDGE_UPSTREAM_URL: "http://10.20.0.6:8789"
+      MCPBRIDGE_STATS_URL: "http://10.20.0.6:8793/stats"
+      MCPBRIDGE_STATS_INTERVAL: "30s"
+      MCPBRIDGE_MAX_BODY: "1048576"
+      MCPBRIDGE_MAX_CONNS: "64"
+      GOMAXPROCS: "1"
+      GOMEMLIMIT: "48MiB"
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+    healthcheck:
+      test: ["CMD", "/mcpbridge", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s

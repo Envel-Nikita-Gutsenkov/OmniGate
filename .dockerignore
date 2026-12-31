@@ -1,0 +1,42 @@
+# Version control / agent metadata
+.git
+.gitignore
+.agent
+.github
+
+# Local build artifacts
+bin/
+*.test
+*.out
+*.prof
+coverage.*
+
+# Local runtime data / secrets (never bake into the image)
+data/
+relay-data/
+gateway-tls/
+.env
+.env.*
+*.key
+*.pem
+*.db
+*.db-wal
+*.db-shm
+!.env.example
+
+# Docs are shipped read-only to the admin UI at /api/docs.
+README.md
+SECURITY.md
+CHANGELOG.md
+Makefile
+compose.yaml
+compose.relay.yaml
+scripts/
+migrations/
+deployments/
+
+# Editor / OS noise
+.idea/
+.vscode/
+*.swp
+.DS_Store

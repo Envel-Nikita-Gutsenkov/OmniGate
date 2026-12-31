@@ -1,0 +1,20 @@
+[Unit]
+Description=OmniGate
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Adjust paths to match your install (see scripts/install.sh defaults).
+ExecStart=%h/.local/bin/gateway -config %h/.config/omnigate/config.yaml
+Environment=GATEWAY_DATA_DIR=%h/.local/share/omnigate/data
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%h/.local/share/omnigate/data
+
+[Install]
+WantedBy=default.target

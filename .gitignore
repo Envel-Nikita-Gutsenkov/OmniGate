@@ -1,0 +1,18 @@
+.agent/
+bin/
+data/
+.env
+.env.*
+!.env.example
+relay-data/
+coverage.out
+coverage.*
+*.test
+*.prof
+
+# Native TDLib library (built locally with scripts/build-tdlib.sh)
+third_party/tdlib/lib/
+
+# Local deployment overrides (never commit)
+configs/*.local.yaml
+compose.*.local.yaml
