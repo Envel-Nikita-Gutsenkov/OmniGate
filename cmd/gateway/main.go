@@ -198,6 +198,8 @@ func run(args []string) error {
 	}
 
 	modMgr := modules.New(svc, cfg)
+	registerLocalPlugins(modMgr, svc, cfg)
+	defer modMgr.ClosePlugins()
 	browserMod := browser.New(modMgr)
 	defer browserMod.Close()
 	driveMod := drive.New(modMgr)
@@ -253,7 +255,7 @@ func run(args []string) error {
 
 	var publicSrv *http.Server
 	if cfg.Public.Enabled {
-		opts := publicapi.Options{Browser: browserMod.Handler(), Drive: driveMod.Handler(), OAuth: oauthSvc}
+		opts := publicapi.Options{Browser: browserMod.Handler(), Drive: driveMod.Handler(), Plugins: modMgr.PluginHandlers(), OAuth: oauthSvc}
 		publicSrv = &http.Server{
 			Addr:              cfg.Public.ListenAddr,
 			Handler:           publicapi.New(svc, cfg, opts).Handler(),

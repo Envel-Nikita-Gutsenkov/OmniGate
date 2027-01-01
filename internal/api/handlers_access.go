@@ -395,7 +395,12 @@ func (s *Server) handleTestModule(w http.ResponseWriter, r *http.Request, sess s
 		}
 		s.writeJSON(w, http.StatusOK, map[string]any{"ok": allOK, "checks": checks})
 	default:
-		s.writeError(w, http.StatusNotFound, "unknown module")
+		ok, checks, err := s.mods.PluginCheck(r.Context(), id)
+		if err != nil {
+			s.writeError(w, http.StatusNotFound, err.Error())
+			return
+		}
+		s.writeJSON(w, http.StatusOK, map[string]any{"ok": ok, "checks": checks})
 	}
 }
 

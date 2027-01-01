@@ -36,6 +36,7 @@ type Server struct {
 	mcp     *mcp.Server
 	browser http.Handler
 	drive   http.Handler
+	plugins map[string]http.Handler
 	mux     *http.ServeMux
 	now     func() time.Time
 
@@ -66,6 +67,7 @@ type Options struct {
 	OAuth   *oauth.Service
 	Browser http.Handler
 	Drive   http.Handler
+	Plugins map[string]http.Handler
 }
 
 // New builds the public API handler.
@@ -77,6 +79,7 @@ func New(svc *core.Service, cfg config.Config, opts Options) *Server {
 		mcp:                mcp.New(svc, cfg),
 		browser:            opts.Browser,
 		drive:              opts.Drive,
+		plugins:            opts.Plugins,
 		mux:                http.NewServeMux(),
 		now:                time.Now,
 		registerLimit:      newRateLimiter(20, 5*time.Minute),
@@ -116,6 +119,12 @@ func (s *Server) routes() {
 	}
 	if s.drive != nil {
 		m.Handle("/drive/mcp", s.drive)
+	}
+	for id, h := range s.plugins {
+		if h == nil || id == "" {
+			continue
+		}
+		m.Handle("/"+id+"/mcp", h)
 	}
 }
 

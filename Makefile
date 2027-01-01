@@ -21,6 +21,11 @@ ifneq (,$(wildcard third_party/tdlib/lib/libtdjson.so))
 TDLIB_TAG := -tags tdlib
 endif
 
+# Optional developer-local build extensions (for example private plugins).
+# Makefile.local is intentionally untracked.
+-include Makefile.local
+EXTRA_TAGS ?=
+
 DOC_FILES := \
 	README.md SECURITY.md LICENSE THIRD_PARTY_LICENSES.md docs/README.md \
 	docs/architecture.md docs/installation.md \
@@ -39,7 +44,7 @@ all: build
 # Build all four binaries into bin/ using minimal, stripped output.
 build:
 	@mkdir -p $(BIN_DIR)
-	CGO_ENABLED=1 $(GO) build $(TDLIB_TAG) $(LDFLAGS) -o $(BIN_DIR)/gateway ./cmd/gateway
+	CGO_ENABLED=1 $(GO) build $(TDLIB_TAG) $(EXTRA_TAGS) $(LDFLAGS) -o $(BIN_DIR)/gateway ./cmd/gateway
 	CGO_ENABLED=0 $(GO) build $(LDFLAGS) -o $(BIN_DIR)/relay ./cmd/relay
 	CGO_ENABLED=0 $(GO) build $(LDFLAGS) -o $(BIN_DIR)/companion ./cmd/companion
 	CGO_ENABLED=0 $(GO) build $(LDFLAGS) -o $(BIN_DIR)/gateway-cli ./cmd/cli
@@ -54,15 +59,15 @@ build-tdlib:
 	@ls -lh $(BIN_DIR)/gateway
 
 test:
-	$(GO) test ./...
+	$(GO) test $(EXTRA_TAGS) ./...
 
 test-race:
-	$(GO) test -race ./...
+	$(GO) test -race $(EXTRA_TAGS) ./...
 
 race: test-race
 
 cover:
-	$(GO) test -coverprofile=coverage.out ./...
+	$(GO) test $(EXTRA_TAGS) -coverprofile=coverage.out ./...
 	$(GO) tool cover -func=coverage.out
 
 COVERAGE_MIN ?= 55
@@ -73,7 +78,7 @@ coverage-summary:
 		awk -v t="$${total}" -v min="$(COVERAGE_MIN)" 'BEGIN { if (t+0 < min+0) { print "coverage below minimum"; exit 1 } }'
 
 vet:
-	$(GO) vet ./...
+	$(GO) vet $(EXTRA_TAGS) ./...
 
 fmt:
 	$(GO) fmt ./...
@@ -97,16 +102,16 @@ tidy:
 
 # Validate configuration with the gateway's own loader/validator.
 check-config:
-	$(GO) run ./cmd/gateway -check-config -config configs/default.yaml
+	$(GO) run $(EXTRA_TAGS) ./cmd/gateway -check-config -config configs/default.yaml
 
 # Run the gateway against a local .dev-data directory with safe defaults.
 run-dev:
 	@mkdir -p .dev-data
 	@chmod 700 .dev-data
-	GATEWAY_DATA_DIR=./.dev-data $(GO) run ./cmd/gateway -config configs/default.yaml
+	GATEWAY_DATA_DIR=./.dev-data $(GO) run $(EXTRA_TAGS) ./cmd/gateway -config configs/default.yaml
 
 run:
-	$(GO) run ./cmd/gateway -config configs/default.yaml
+	$(GO) run $(EXTRA_TAGS) ./cmd/gateway -config configs/default.yaml
 
 run-relay:
 	$(GO) run ./cmd/relay -public-listen :443 -tunnel-listen :4443 \

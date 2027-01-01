@@ -19,8 +19,12 @@ RUN go mod download
 
 COPY . .
 
+# Optional Go build tags for local/private extensions. Empty by default so
+# public builds match the source tree.
+ARG GO_TAGS=""
+
 # Small, stripped binaries with reproducible paths.
-RUN CGO_ENABLED=1 go build -trimpath -ldflags "-s -w" -o /out/gateway ./cmd/gateway \
+RUN CGO_ENABLED=1 go build ${GO_TAGS} -trimpath -ldflags "-s -w" -o /out/gateway ./cmd/gateway \
  && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/gateway-cli ./cmd/cli \
  && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/egressproxy ./cmd/egressproxy
 

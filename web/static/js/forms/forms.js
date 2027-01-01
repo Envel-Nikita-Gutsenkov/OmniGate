@@ -241,6 +241,15 @@ const forms = {
     toast(t('saved'));
     await loadView('access');
   },
+  async 'access-plugin-config'(f) {
+    const id = f.dataset.moduleId || '';
+    let cfg = {};
+    try { cfg = f.config.value.trim() ? JSON.parse(f.config.value) : {}; }
+    catch (e) { throw new Error(t('access_plugin_invalid_json') + ': ' + e.message); }
+    await api('PUT', '/modules/' + encodeURIComponent(id), { enabled: !!f.enabled.checked, config: cfg });
+    toast(t('saved'));
+    await loadView('access');
+  },
   async 'telegram-auth-code'(f) {
     const id = f.dataset.account;
     await api('POST', '/accounts/' + encodeURIComponent(id) + '/auth-code', { code: f.code.value.trim() });

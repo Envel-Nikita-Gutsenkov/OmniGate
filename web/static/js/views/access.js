@@ -214,6 +214,14 @@ function moduleCardHTML(st) {
       (shareHTML || '<p class="muted">' + esc(t('access_share_none')) + '</p>') +
       '<button type="button" class="secondary small" data-action="drive-share-add">' + esc(t('access_share_add')) + '</button> ' +
       '<button type="submit">' + esc(t('save')) + '</button></form>';
+  } else {
+    const pretty = JSON.stringify(cfg, null, 2);
+    h += '<form data-form="access-plugin-config" data-module-id="' + esc(id) + '">' +
+      '<label class="muted"><input type="checkbox" name="enabled"' + (st.enabled ? ' checked' : '') + '> ' + esc(t('access_module_enabled')) + '</label>' +
+      '<div class="field"><label>' + esc(t('access_module_config')) + '</label>' +
+      '<textarea name="config" rows="12" spellcheck="false">' + esc(pretty) + '</textarea>' +
+      '<div class="muted">' + esc(t('access_plugin_config_hint')) + '</div></div>' +
+      '<button type="submit">' + esc(t('save')) + '</button></form>';
   }
   h += '</div>';
   return h;

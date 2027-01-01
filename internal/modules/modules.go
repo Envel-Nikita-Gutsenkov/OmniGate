@@ -11,10 +11,12 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"net/url"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"private-gateway/internal/ai"
@@ -306,13 +308,23 @@ type Manager struct {
 	svc *core.Service
 	cfg config.Config
 	now func() time.Time
+
+	mu      sync.Mutex
+	plugins map[string]Plugin
+
+	handlersOnce sync.Once
+	handlers     map[string]http.Handler
 }
 
 func New(svc *core.Service, cfg config.Config) *Manager {
-	return &Manager{svc: svc, cfg: cfg, now: time.Now}
+	return &Manager{svc: svc, cfg: cfg, now: time.Now, plugins: map[string]Plugin{}}
 }
 
-func (m *Manager) IDs() []string { return append([]string(nil), moduleIDs...) }
+func (m *Manager) IDs() []string {
+	ids := append([]string(nil), moduleIDs...)
+	ids = append(ids, m.pluginIDs()...)
+	return ids
+}
 
 func (m *Manager) MasterEnabled(id string) bool {
 	switch id {
@@ -322,6 +334,9 @@ func (m *Manager) MasterEnabled(id string) bool {
 		return m.cfg.Modules.Drive.Enabled
 	case AI:
 		return m.cfg.Modules.AI.Enabled
+	}
+	if p, ok := m.plugin(id); ok && p.MasterEnabled != nil {
+		return p.MasterEnabled(m.cfg)
 	}
 	return false
 }
@@ -335,7 +350,7 @@ func (m *Manager) Endpoint(id string) string {
 }
 
 func (m *Manager) settingKey(id, suffix string) (string, error) {
-	if id != Browser && id != Drive && id != AI {
+	if !m.knownID(id) {
 		return "", ErrUnknownModule
 	}
 	return "module." + id + "." + suffix, nil
@@ -359,7 +374,7 @@ func (m *Manager) writeSetting(id, suffix, value string) error {
 
 // Get returns the non-secret state of a module.
 func (m *Manager) Get(ctx context.Context, id string) (State, error) {
-	if id != Browser && id != Drive && id != AI {
+	if !m.knownID(id) {
 		return State{}, ErrUnknownModule
 	}
 	st := State{ID: id, MasterEnabled: m.MasterEnabled(id), Endpoint: m.Endpoint(id), Config: map[string]any{}}
@@ -387,9 +402,27 @@ func (m *Manager) Get(ctx context.Context, id string) (State, error) {
 		st.Config = cfg.PublicMap()
 		st.HasToken = cfg.APIKey != ""
 		st.Active = st.MasterEnabled && st.Enabled && st.HasToken && cfg.Model != ""
-	} else {
+	} else if id == Drive {
 		cfg, _ := ParseDriveConfig(st.Config)
 		st.Config = configToMap(cfg)
+	} else {
+		p, ok := m.plugin(id)
+		if !ok {
+			return State{}, ErrUnknownModule
+		}
+		if len(st.Config) == 0 && p.DefaultConfig != nil {
+			st.Config = p.DefaultConfig()
+		}
+		if st.Config == nil {
+			st.Config = map[string]any{}
+		}
+		if p.ParseConfig != nil {
+			if norm, err := p.ParseConfig(st.Config); err == nil && norm != nil {
+				st.Config = norm
+			} else if err != nil && p.DefaultConfig != nil {
+				st.Config = p.DefaultConfig()
+			}
+		}
 	}
 	if id != AI {
 		st.Active = st.MasterEnabled && st.Enabled && st.HasToken
@@ -406,7 +439,7 @@ func configToMap(v any) map[string]any {
 
 // Set validates and stores the runtime enabled flag and config for a module.
 func (m *Manager) Set(ctx context.Context, id string, enabled bool, cfgMap map[string]any) (State, error) {
-	if id != Browser && id != Drive && id != AI {
+	if !m.knownID(id) {
 		return State{}, ErrUnknownModule
 	}
 	var normalized any
@@ -458,6 +491,26 @@ func (m *Manager) Set(ctx context.Context, id string, enabled bool, cfgMap map[s
 			}
 		}
 		normalized = c
+	default:
+		p, ok := m.plugin(id)
+		if !ok {
+			return State{}, ErrUnknownModule
+		}
+		c := cfgMap
+		if c == nil {
+			c = map[string]any{}
+		}
+		if p.ParseConfig != nil {
+			norm, err := p.ParseConfig(c)
+			if err != nil {
+				return State{}, fmt.Errorf("%w: %v", ErrInvalidConfig, err)
+			}
+			c = norm
+		}
+		if c == nil {
+			c = map[string]any{}
+		}
+		normalized = c
 	}
 	raw, _ := json.Marshal(normalized)
 	enc, err := m.svc.Store.Encrypt(string(raw))
@@ -484,7 +537,7 @@ func (m *Manager) Set(ctx context.Context, id string, enabled bool, cfgMap map[s
 // RotateToken generates a fresh module credential, stores only its hash and
 // returns the plaintext credential once.
 func (m *Manager) RotateToken(ctx context.Context, id string) (string, error) {
-	if id != Browser && id != Drive {
+	if id != Browser && id != Drive && !m.isPlugin(id) {
 		return "", ErrUnknownModule
 	}
 	plain := tokenPrefix + id + "_" + auth.RandomToken(32)
@@ -503,7 +556,7 @@ func (m *Manager) RotateToken(ctx context.Context, id string) (string, error) {
 
 // RevokeToken removes the module credential.
 func (m *Manager) RevokeToken(ctx context.Context, id string) error {
-	if id != Browser && id != Drive {
+	if id != Browser && id != Drive && !m.isPlugin(id) {
 		return ErrUnknownModule
 	}
 	if err := m.writeSetting(id, "token_hash", ""); err != nil {
